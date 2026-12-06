@@ -11,7 +11,7 @@
   "vars": {
     "NUXT_PUBLIC_SITE_URL": "https://sejutsu-ad-check.example.workers.dev",
     "NUXT_PUBLIC_SELLER_EMAIL": "",
-    "NUXT_PUBLIC_GA_ID": "",
+    "NUXT_PUBLIC_GA_ID": "G-KYCBMDQWPR",
     "NUXT_STRIPE_PRICE_ID": "",
     "NUXT_STRIPE_PRICE_ID_YEARLY": "",
     "NUXT_MAIL_FROM": ""

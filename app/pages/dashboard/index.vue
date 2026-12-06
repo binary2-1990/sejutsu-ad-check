@@ -13,6 +13,7 @@ async function run() {
   error.value = ''
   busy.value = true
   try {
+    track('feature_use', { feature: 'check' })
     const { id } = await $fetch('/api/checks', { method: 'POST', body: { text: text.value, business: business.value } })
     await navigateTo(`/dashboard/checks/${id}`)
   } catch (e) {
