@@ -8,7 +8,7 @@ export const SITE = {
   priceMonthly: 980,
   priceYearly: 9800,
   /** 1か月あたりのAIチェック回数（無料・有料） */
-  limits: { free: 3, paid: 100 },
+  limits: { free: 3, paid: 30 },
   serviceSummary:
     '本サービスは、利用者が入力した施術所の広告文を、AIおよび簡易ルールにより「あん摩マッサージ指圧師、はり師、きゅう師及び柔道整復師等の広告に関するガイドライン」等に照らして確認し、注意が必要な表現と言い換え案を提示するものです。',
   disclaimer:
