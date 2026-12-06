@@ -1,0 +1,63 @@
+# 施術所広告チェック
+
+接骨院・鍼灸院・マッサージ院・整体院の広告文を貼ると、厚生労働省「あん摩マッサージ指圧師、はり師、きゅう師及び柔道整復師等の広告に関するガイドライン」（令和7年2月）に照らして、広告できない表現・注意が必要な表現を指摘し、言い換え案と直した全文を作るサービス。運営は binary2。
+
+- 料金：無料（月3回）／有料 月額980円・年額9,800円（月100回）
+- LPのデモはブラウザ内の簡易ルール（`shared/rules.ts`）で動くので、AI費用はかからない
+- 登録後のチェックは Claude が文脈を読んで判定（`server/utils/checker.ts`）。簡易ルールの結果もヒントとして渡す
+- チェック履歴は90日で自動削除
+
+## 選んだ理由
+
+- 令和7年2月に厚労省が施術所の広告ガイドラインを初めて作り、「各種保険取扱い」「骨盤矯正」「診療時間」など、よく使われてきた表現が広告不可と明示された
+- 店側はガイドラインを読み込む時間がなく、安価なセルフチェックツールが見当たらない
+- 貼り付け → 結果表示だけで完結し、データもほぼ持たないので運用がほとんど要らない
+
+## 構成
+
+- Nuxt 4（Vue）を Cloudflare Workers で動かす（`nitro preset: cloudflare_module`）
+- DB は Cloudflare D1（SQLite）＋ Drizzle ORM。マイグレーションは `migrations/`
+- ログインはメールのリンク（パスワードなし）。メール送信は Resend の HTTP API
+- 決済は Stripe Checkout ＋ カスタマーポータル（解約・カード変更はStripe側の画面）
+- AI は Claude API（`claude-opus-5-5`）。拒否時はサーバー側で自動フォールバック
+- アクセス解析は GA4（`NUXT_PUBLIC_GA_ID` を入れたときだけ有効）。イベント：`cta_click`（`cta`=場所）、`demo_use`、`sign_up_start`、`login`、`begin_checkout`、`feature_use`。全サービス共通の名前で、`service_name` パラメータでサービスを区別
+
+固定費は Cloudflare の無料枠（Workers 10万リクエスト/日、D1 5GB）と Resend の無料枠（月3,000通）で 0 円。かかるのは Claude API の従量課金と Stripe 手数料（3.6%）だけです。
+
+## ローカルで動かす
+
+```bash
+npm install
+cp .dev.vars.example .dev.vars   # NUXT_SESSION_PASSWORD だけは必ず32文字以上を入れる
+npm run db:migrate                # ローカルD1にテーブル作成
+npm run dev                       # http://localhost:3000
+```
+
+- メール設定（`NUXT_RESEND_API_KEY`）が空の間は、ログインリンクが画面に表示されます。
+- Claude APIキー（`NUXT_ANTHROPIC_API_KEY`）が空の間は、開発用の簡易結果で画面を確認できます。
+- テスト：`npm test`
+
+## 本番公開（初回だけ）
+
+1. Cloudflare にログイン：`npx wrangler login`
+2. D1 を作成：`npx wrangler d1 create <wrangler.jsonc の database_name>` → 表示された `database_id` を `wrangler.jsonc` に貼る
+3. シークレット登録（それぞれ聞かれた値を貼る）
+   ```bash
+   npx wrangler secret put NUXT_SESSION_PASSWORD
+   npx wrangler secret put NUXT_ANTHROPIC_API_KEY
+   npx wrangler secret put NUXT_STRIPE_SECRET_KEY
+   npx wrangler secret put NUXT_STRIPE_WEBHOOK_SECRET
+   npx wrangler secret put NUXT_RESEND_API_KEY
+   ```
+4. 公開する値は `wrangler.jsonc` の `vars` に書く（`NUXT_PUBLIC_SITE_URL`、`NUXT_PUBLIC_SELLER_EMAIL`、`NUXT_PUBLIC_GA_ID`、`NUXT_STRIPE_PRICE_ID`、`NUXT_STRIPE_PRICE_ID_YEARLY`、`NUXT_MAIL_FROM`）
+5. `npm run deploy`（ビルド → D1マイグレーション → デプロイ）
+6. Stripe：商品を作り、月額・年額の価格IDを4.に設定。Webhook の送信先を `https://<ドメイン>/api/billing/webhook`、イベントを `customer.subscription.created / updated / deleted` にする。カスタマーポータルを有効化
+7. Resend：送信元ドメインを認証し、`NUXT_MAIL_FROM` をそのドメインのアドレスにする
+
+2回目以降は `npm run deploy` だけです。
+
+## 運用で必要なこと
+
+- 基本はなし。問い合わせはメールで受けるだけ
+- Claude API の利用額は Anthropic Console で上限を設定しておくと安心
+- 利用回数の上限は `shared/site.ts` の `limits` で変更
